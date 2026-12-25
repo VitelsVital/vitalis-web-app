@@ -162,10 +162,7 @@ class TransitionManager {
 
   private ensureLoadingScreen(): LoadingScreen {
     if (!this.loadingScreen) {
-      this.loadingScreen = new LoadingScreen(
-        this.transitionLayer,
-        this.isHomepage,
-      );
+      this.loadingScreen = new LoadingScreen(this.isHomepage);
 
       this.container.prepend(this.loadingScreen.getElement());
 

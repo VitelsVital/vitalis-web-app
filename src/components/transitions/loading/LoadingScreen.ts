@@ -1,12 +1,16 @@
 import gsap from "gsap";
 
-import TransitionLayer from "../TransitionLayer";
 import { getConnectionProfile } from "./ConnectionProfile";
 
 /**
  * |--------------------------------------------------------------------------
  * | Loading Screen
  * |--------------------------------------------------------------------------
+ *
+ * Fully independent of the curtain-based PageTransition / TransitionLayer.
+ * It owns its own single cover panel end to end: showing it, animating
+ * progress on it, and exiting by sliding that same panel away. Nothing
+ * here is shared with page-to-page navigation.
  *
  * Responsibilities:
  *
@@ -24,15 +28,8 @@ import { getConnectionProfile } from "./ConnectionProfile";
  *   - No counter
  *
  * - Shared:
- *   - Start the shared curtains during exit
- *   - Remove the cover once the curtain covers it
- *
- * LoadingScreen does NOT create transition screens.
- *
- * TransitionLayer owns:
- *
- * - Screen One
- * - Screen Two
+ *   - Exit by sliding its own single panel upward and off-screen
+ *   - Remove the panel once fully clear
  *
  * |--------------------------------------------------------------------------
  * | Hybrid Loading
@@ -81,20 +78,16 @@ export default class LoadingScreen {
 
   /**
    * |--------------------------------------------------------------------------
-   * | Curtain Timing
+   * | Exit Timing
    * |--------------------------------------------------------------------------
+   *
+   * The loader's own panel slides upward and off-screen — same direction
+   * and feel as the rest of the site's motion, but a single independent
+   * panel, not the shared two-screen curtain.
+   *
    */
 
-  private readonly SCREEN_TWO_DURATION = 1.2;
-  private readonly SCREEN_ONE_DURATION = 1.08;
-
-  /**
-   * |--------------------------------------------------------------------------
-   * | Screen One Delay
-   * |--------------------------------------------------------------------------
-   */
-
-  private readonly SCREEN_ONE_DELAY = 0.15;
+  private readonly EXIT_DURATION = 1.2;
 
   /**
    * |--------------------------------------------------------------------------
@@ -120,26 +113,17 @@ export default class LoadingScreen {
 
   /**
    * |--------------------------------------------------------------------------
-   * | Shared Transition Layer
-   * |--------------------------------------------------------------------------
-   */
-
-  private readonly transitionLayer: TransitionLayer;
-
-  /**
-   * |--------------------------------------------------------------------------
    * | Constructor
    * |--------------------------------------------------------------------------
    */
 
-  constructor(transitionLayer: TransitionLayer, isHomepage: boolean) {
+  constructor(isHomepage: boolean) {
     /**
      * |--------------------------------------------------------------------------
      * | Store Dependencies
      * |--------------------------------------------------------------------------
      */
 
-    this.transitionLayer = transitionLayer;
     this.isHomepage = isHomepage;
 
     /**
@@ -170,9 +154,7 @@ export default class LoadingScreen {
      *
      * Stop here.
      *
-     * The CSS for .loading-screen supplies:
-     *
-     * background: var(--color-dark);
+     * The CSS for .loading-screen supplies the dark texture background.
      *
      * No loader line.
      * No name.
@@ -567,169 +549,30 @@ export default class LoadingScreen {
    *
    * Visual sequence:
    *
-   * Cover at initial state
+   * Panel at rest (yPercent: 0)
    *       ↓
-   * Curtains appear
+   * Panel slides upward
    *       ↓
-   * Curtains start at +5%
+   * Panel fully clears the viewport (yPercent: -100)
    *       ↓
-   * Curtains move upward
-   *       ↓
-   * Screen Two reaches -100%
-   *       ↓
-   * Cover is removed
-   *       ↓
-   * Curtains continue upward
-   *       ↓
-   * Curtains reach -200%
-   *       ↓
-   * TransitionLayer resets to +5%
-   *       ↓
-   * TransitionLayer hides
+   * Panel is removed
    *
-   * This is identical for homepage and non-homepage.
+   * One independent panel. No shared curtain screens.
    *
    */
 
   exit(): Promise<void> {
     return new Promise((resolve) => {
-      /**
-       * |--------------------------------------------------------------------------
-       * | Get Shared Screens
-       * |--------------------------------------------------------------------------
-       */
-
-      const screenOne = this.transitionLayer.getScreenOne();
-      const screenTwo = this.transitionLayer.getScreenTwo();
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | Prepare Transition Layer
-       * |--------------------------------------------------------------------------
-       */
-
-      this.transitionLayer.reset();
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | Show Transition Layer
-       * |--------------------------------------------------------------------------
-       */
-
-      this.transitionLayer.show();
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | Layering
-       * |--------------------------------------------------------------------------
-       */
-
-      gsap.set(screenOne, {
-        zIndex: 1,
-      });
-
-      gsap.set(screenTwo, {
-        zIndex: 2,
-      });
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | Cover Removal State
-       * |--------------------------------------------------------------------------
-       */
-
-      let coverRemoved = false;
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | Exit Timeline
-       * |--------------------------------------------------------------------------
-       */
-
-      const timeline = gsap.timeline({
+      gsap.to(this.container, {
+        yPercent: -100,
+        duration: this.EXIT_DURATION,
+        ease: "power3.out",
         onComplete: () => {
-          /**
-           * |--------------------------------------------------------------------------
-           * | Curtains Have Finished
-           * |--------------------------------------------------------------------------
-           */
-
-          this.transitionLayer.reset();
-
-          /**
-           * |--------------------------------------------------------------------------
-           * | Hide Shared Layer
-           * |--------------------------------------------------------------------------
-           */
-
-          this.transitionLayer.hide();
-
-          /**
-           * |--------------------------------------------------------------------------
-           * | Resolve
-           * |--------------------------------------------------------------------------
-           */
+          this.remove();
 
           resolve();
         },
       });
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | SCREEN TWO
-       * |--------------------------------------------------------------------------
-       *
-       * Leading curtain.
-       *
-       * 5% → -200%
-       *
-       */
-
-      timeline.to(
-        screenTwo,
-        {
-          yPercent: -200,
-          duration: this.SCREEN_TWO_DURATION,
-          ease: "power3.out",
-
-          /**
-           * |--------------------------------------------------------------------------
-           * | Remove Cover When Covered
-           * |--------------------------------------------------------------------------
-           */
-
-          onUpdate: () => {
-            const yPercent = Number(gsap.getProperty(screenTwo, "yPercent"));
-
-            if (!coverRemoved && yPercent <= -100) {
-              coverRemoved = true;
-              this.remove();
-            }
-          },
-        },
-        0,
-      );
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | SCREEN ONE
-       * |--------------------------------------------------------------------------
-       *
-       * Follows Screen Two by 150ms.
-       *
-       * 5% → -200%
-       *
-       */
-
-      timeline.to(
-        screenOne,
-        {
-          yPercent: -200,
-          duration: this.SCREEN_ONE_DURATION,
-          ease: "power3.out",
-        },
-        this.SCREEN_ONE_DELAY,
-      );
     });
   }
 
