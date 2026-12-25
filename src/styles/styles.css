@@ -1,12 +1,19 @@
-/* .initial-cover {
+/*
+ * Painted at first paint, before any JS runs — a render-blocking
+ * stylesheet (this one) guarantees it covers the homepage markup the
+ * instant the browser can draw anything, closing the gap where raw
+ * content would otherwise flash before the JS-driven loader mounts.
+ *
+ * Same flat color as .loading-screen, so the handoff in main.ts
+ * (removing this once the real loader is mounted) is invisible.
+ */
+.initial-cover {
   position: fixed;
   inset: 0;
-  z-index: 99998;
-  background-image: url("/images/textures/texture-dark.jpg");
-  background-size: cover;
-  background-position: center;
+  z-index: 99999;
+  background: var(--color-dark);
   pointer-events: none;
-} */
+}
 
 .main {
   box-sizing: border-box;

@@ -168,6 +168,21 @@ class TransitionManager {
       );
 
       this.container.prepend(this.loadingScreen.getElement());
+
+      /**
+       * |--------------------------------------------------------------------------
+       * | Hand Off The Static Cover
+       * |--------------------------------------------------------------------------
+       *
+       * index.html paints a static .initial-cover before any JS runs, so a
+       * hard refresh never flashes raw page content while the bundle
+       * loads. The real loading screen (same flat color) is now mounted,
+       * so the static cover is dropped in this same synchronous step — no
+       * paint happens in between, so the handoff is invisible.
+       *
+       */
+
+      document.querySelector(".initial-cover")?.remove();
     }
 
     return this.loadingScreen;
