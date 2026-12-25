@@ -3,6 +3,7 @@ import Hamburger from "../../navigation/Hamburger";
 import MobileMenu from "../../navigation/MobileMenu";
 
 import MenuTransition from "./MenuTransition";
+import TransitionLayer from "../TransitionLayer";
 
 type MenuState = "closed" | "opening" | "open" | "closing";
 
@@ -17,8 +18,8 @@ class MenuController {
 
   private state: MenuState = "closed";
 
-  constructor() {
-    this.transition = new MenuTransition();
+  constructor(layer: TransitionLayer) {
+    this.transition = new MenuTransition(layer);
   }
 
   /*

@@ -194,17 +194,11 @@ class Navigation {
 
     /*
     |--------------------------------------------------------------------------
-    | Current Menu State
-    |--------------------------------------------------------------------------
-    */
-
-    const state = this.transitionManager.getMenuState();
-
-    /*
-    |--------------------------------------------------------------------------
     | Prevent Interaction During Transition
     |--------------------------------------------------------------------------
     */
+
+    // const state = this.transitionManager.getMenuState();
 
     // if (state === "opening" || state === "closing") {
     //   this.syncHamburgers(state === "opening");
