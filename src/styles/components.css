@@ -12,7 +12,7 @@
   width: 100%;
   height: 100dvh;
   background-color: var(--color-dark);
-  background-image: url("/images/textures/texture-dark.jpg");
+  background-image: url("/images/textures/loader-darker.svg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
