@@ -325,6 +325,21 @@ class PageTransition {
 
     /*
     |--------------------------------------------------------------------------
+    | Hand Off The Static Cover
+    |--------------------------------------------------------------------------
+    |
+    | index.html paints a static .initial-cover before any JS runs, so a
+    | hard refresh never flashes raw page content while the bundle loads.
+    | Screen One now covers the viewport instead, so the static cover is
+    | dropped in this same synchronous step — no paint happens in
+    | between, so the handoff is invisible.
+    |
+    */
+
+    document.querySelector(".initial-cover")?.remove();
+
+    /*
+    |--------------------------------------------------------------------------
     | Screen Two
     |--------------------------------------------------------------------------
     |

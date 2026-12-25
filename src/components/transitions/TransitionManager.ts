@@ -29,13 +29,8 @@ class TransitionManager {
    * | Loading Screen
    * |--------------------------------------------------------------------------
    *
-   * One LoadingScreen component handles two modes:
-   *
-   * Homepage:
-   *   Full loader with line, name and counter.
-   *
-   * Non-homepage:
-   *   Blank dark cover only.
+   * Only ever used for homepage arrivals. Lazily created the first time
+   * it's actually needed.
    *
    */
 
@@ -46,9 +41,9 @@ class TransitionManager {
    * | Homepage State
    * |--------------------------------------------------------------------------
    *
-   * Determines which LoadingScreen mode should be created.
-   *
-   * This is evaluated once when TransitionManager is created.
+   * Whether THIS cold load landed on the homepage — decides whether
+   * main.ts's initial boot plays the loader or the curtain's reload
+   * choreography. Evaluated once when TransitionManager is created.
    *
    */
 
@@ -151,18 +146,13 @@ class TransitionManager {
    * | Ensure Loading Screen
    * |--------------------------------------------------------------------------
    *
-   * Creates ONE LoadingScreen instance.
-   *
-   * The mode is determined by isHomepage:
-   *
-   * true  → actual loader
-   * false → blank dark cover
+   * Creates the one LoadingScreen instance, the first time it's needed.
    *
    */
 
   private ensureLoadingScreen(): LoadingScreen {
     if (!this.loadingScreen) {
-      this.loadingScreen = new LoadingScreen(this.isHomepage);
+      this.loadingScreen = new LoadingScreen();
 
       this.container.prepend(this.loadingScreen.getElement());
 
@@ -173,8 +163,8 @@ class TransitionManager {
        *
        * index.html paints a static .initial-cover before any JS runs, so a
        * hard refresh never flashes raw page content while the bundle
-       * loads. The real loading screen (same flat color) is now mounted,
-       * so the static cover is dropped in this same synchronous step — no
+       * loads. The real loading screen (same texture) is now mounted, so
+       * the static cover is dropped in this same synchronous step — no
        * paint happens in between, so the handoff is invisible.
        *
        */
@@ -190,16 +180,8 @@ class TransitionManager {
    * | LOADING SCREEN
    * |--------------------------------------------------------------------------
    *
-   * Homepage:
-   *
-   *   0 → 100
-   *
-   * Non-homepage:
-   *
-   *   Immediately ready.
-   *
-   * In both cases the cover remains visible until
-   * exitLoadingScreen() is called.
+   * 0 → 100. The panel remains visible until exitLoadingScreen() is
+   * called.
    *
    */
 
@@ -212,23 +194,11 @@ class TransitionManager {
    * | Loading Screen Exit
    * |--------------------------------------------------------------------------
    *
-   * The same exit sequence is used for both modes.
-   *
-   * Homepage:
-   *
-   *   Loader at 100%
+   * Loader at 100%
    *       ↓
-   *   Curtains
+   * Its own panel slides up and off-screen
    *       ↓
-   *   Loader removed
-   *
-   * Non-homepage:
-   *
-   *   Blank dark cover
-   *       ↓
-   *   Curtains
-   *       ↓
-   *   Cover removed
+   * Panel removed
    *
    */
 
@@ -337,6 +307,20 @@ class TransitionManager {
 
   getLoadingScreen(): LoadingScreen | null {
     return this.loadingScreen;
+  }
+
+  /**
+   * |--------------------------------------------------------------------------
+   * | IS HOMEPAGE ROUTE
+   * |--------------------------------------------------------------------------
+   *
+   * Whether THIS cold load landed on the homepage. Evaluated once, at
+   * construction, from the URL the document was actually loaded with.
+   *
+   */
+
+  isHomepageRoute(): boolean {
+    return this.isHomepage;
   }
 
   /**

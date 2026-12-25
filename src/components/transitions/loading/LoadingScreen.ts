@@ -12,24 +12,19 @@ import { getConnectionProfile } from "./ConnectionProfile";
  * progress on it, and exiting by sliding that same panel away. Nothing
  * here is shared with page-to-page navigation.
  *
+ * This is the homepage-arrival loader only — whatever triggers it
+ * (direct visit, hard refresh, or a link navigating to the homepage)
+ * decides *when* it plays; this class only knows how.
+ *
  * Responsibilities:
  *
- * - Homepage:
- *   - Display the loading screen
- *   - Animate the top progress line
- *   - Reveal VITALIS MULWA from left → right
- *   - Animate the percentage counter
- *   - Resolve play() exactly at 100%
- *
- * - Non-homepage:
- *   - Display only a blank dark cover
- *   - No progress line
- *   - No name
- *   - No counter
- *
- * - Shared:
- *   - Exit by sliding its own single panel upward and off-screen
- *   - Remove the panel once fully clear
+ * - Display the loading screen
+ * - Animate the top progress line
+ * - Reveal VITALIS MULWA from left → right
+ * - Animate the percentage counter
+ * - Resolve play() exactly at 100%
+ * - Exit by sliding its own single panel upward and off-screen
+ * - Remove the panel once fully clear
  *
  * |--------------------------------------------------------------------------
  * | Hybrid Loading
@@ -70,14 +65,6 @@ export default class LoadingScreen {
 
   /**
    * |--------------------------------------------------------------------------
-   * | Non-Homepage Minimum Display
-   * |--------------------------------------------------------------------------
-   */
-
-  private readonly NON_HOMEPAGE_MIN_DISPLAY = 0.3;
-
-  /**
-   * |--------------------------------------------------------------------------
    * | Exit Timing
    * |--------------------------------------------------------------------------
    *
@@ -91,25 +78,17 @@ export default class LoadingScreen {
 
   /**
    * |--------------------------------------------------------------------------
-   * | Mode
-   * |--------------------------------------------------------------------------
-   */
-
-  private readonly isHomepage: boolean;
-
-  /**
-   * |--------------------------------------------------------------------------
    * | Elements
    * |--------------------------------------------------------------------------
    */
 
   private readonly container: HTMLDivElement;
 
-  private readonly progressLine: HTMLDivElement | null;
-  private readonly loaderContent: HTMLDivElement | null;
-  private readonly name: HTMLDivElement | null;
-  private readonly nameBright: HTMLDivElement | null;
-  private readonly counter: HTMLDivElement | null;
+  private readonly progressLine: HTMLDivElement;
+  private readonly loaderContent: HTMLDivElement;
+  private readonly name: HTMLDivElement;
+  private readonly nameBright: HTMLDivElement;
+  private readonly counter: HTMLDivElement;
 
   /**
    * |--------------------------------------------------------------------------
@@ -117,65 +96,15 @@ export default class LoadingScreen {
    * |--------------------------------------------------------------------------
    */
 
-  constructor(isHomepage: boolean) {
-    /**
-     * |--------------------------------------------------------------------------
-     * | Store Dependencies
-     * |--------------------------------------------------------------------------
-     */
-
-    this.isHomepage = isHomepage;
-
+  constructor() {
     /**
      * |--------------------------------------------------------------------------
      * | Container
      * |--------------------------------------------------------------------------
-     *
-     * The container always exists.
-     *
-     * Homepage:
-     *   Contains the actual loader.
-     *
-     * Non-homepage:
-     *   Contains NOTHING except the dark cover.
-     *
-     * This is intentional. We do not create hidden loader elements on
-     * non-homepage pages because they could still contribute to a flash
-     * during the first paint.
      */
 
     this.container = document.createElement("div");
     this.container.className = "loading-screen";
-
-    /**
-     * |--------------------------------------------------------------------------
-     * | Non-homepage
-     * |--------------------------------------------------------------------------
-     *
-     * Stop here.
-     *
-     * The CSS for .loading-screen supplies the dark texture background.
-     *
-     * No loader line.
-     * No name.
-     * No counter.
-     */
-
-    if (!this.isHomepage) {
-      this.progressLine = null;
-      this.loaderContent = null;
-      this.name = null;
-      this.nameBright = null;
-      this.counter = null;
-
-      return;
-    }
-
-    /**
-     * |--------------------------------------------------------------------------
-     * | Homepage Loader
-     * |--------------------------------------------------------------------------
-     */
 
     /**
      * | Progress Line
@@ -262,43 +191,12 @@ export default class LoadingScreen {
    * | PLAY
    * |--------------------------------------------------------------------------
    *
-   * Homepage:
+   * 0 → 100. The panel remains visible once complete until exit() is
+   * called.
    *
-   *   0 → 100
-   *
-   * Non-homepage:
-   *
-   *   Nothing to animate.
-   *   Resolve immediately.
-   *
-   * The dark cover remains visible until exit() is called.
    */
 
   play(): Promise<void> {
-    /**
-     * |--------------------------------------------------------------------------
-     * | Non-homepage
-     * |--------------------------------------------------------------------------
-     *
-     * No visible progress, but the dark cover still waits for real
-     * readiness (capped) so the curtain never lifts onto an unloaded page.
-     *
-     */
-
-    if (!this.isHomepage) {
-      gsap.set(this.container, {
-        autoAlpha: 1,
-      });
-
-      return this.waitForHybridReadiness(this.NON_HOMEPAGE_MIN_DISPLAY);
-    }
-
-    /**
-     * |--------------------------------------------------------------------------
-     * | Homepage Loader
-     * |--------------------------------------------------------------------------
-     */
-
     return new Promise((resolve) => {
       /**
        * |--------------------------------------------------------------------------
@@ -316,7 +214,7 @@ export default class LoadingScreen {
        * |--------------------------------------------------------------------------
        */
 
-      gsap.set(this.progressLine!, {
+      gsap.set(this.progressLine, {
         scaleX: 0,
         transformOrigin: "left center",
       });
@@ -327,7 +225,7 @@ export default class LoadingScreen {
        * |--------------------------------------------------------------------------
        */
 
-      gsap.set(this.nameBright!, {
+      gsap.set(this.nameBright, {
         clipPath: "inset(0 100% 0 0)",
       });
 
@@ -343,7 +241,7 @@ export default class LoadingScreen {
        *
        */
 
-      gsap.set([this.name!, this.counter!], {
+      gsap.set([this.name, this.counter], {
         opacity: 1,
       });
 
@@ -371,14 +269,14 @@ export default class LoadingScreen {
          * |--------------------------------------------------------------------------
          */
 
-        this.counter!.textContent = `${value}`;
+        this.counter.textContent = `${value}`;
 
         /**
          * | Progress Line
          * |--------------------------------------------------------------------------
          */
 
-        gsap.set(this.progressLine!, {
+        gsap.set(this.progressLine, {
           scaleX: progress.value / 100,
         });
 
@@ -387,7 +285,7 @@ export default class LoadingScreen {
          * |--------------------------------------------------------------------------
          */
 
-        gsap.set(this.nameBright!, {
+        gsap.set(this.nameBright, {
           clipPath: `inset(0 ${100 - progress.value}% 0 0)`,
         });
       };
@@ -411,13 +309,13 @@ export default class LoadingScreen {
           ease: "power2.out",
           onUpdate: updateVisuals,
           onComplete: () => {
-            this.counter!.textContent = "100";
+            this.counter.textContent = "100";
 
-            gsap.set(this.progressLine!, {
+            gsap.set(this.progressLine, {
               scaleX: 1,
             });
 
-            gsap.set(this.nameBright!, {
+            gsap.set(this.nameBright, {
               clipPath: "inset(0 0% 0 0)",
             });
 

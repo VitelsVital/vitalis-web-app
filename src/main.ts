@@ -55,33 +55,26 @@ const startApplication = async (): Promise<void> => {
   | Initial Page Boot
   |--------------------------------------------------------------------------
   |
-  | EVERY page uses the LoadingScreen on initial document load.
+  | Homepage:
   |
-  | This includes:
+  |   A direct visit or hard refresh lands here, so the branded
+  |   loading screen plays, independent of the curtain transition.
   |
-  | - Homepage
-  | - Work
-  | - About
-  | - Contact
-  | - Archive
+  | Any other page:
   |
-  | The purpose of this experiment is to establish one identical
-  | initial-entry sequence across the entire application.
+  |   A direct visit or hard refresh gets the curtain's reload
+  |   choreography only — no loader.
   |
   */
 
-  await transitionManager.playLoadingScreen();
+  if (transitionManager.isHomepageRoute()) {
+    await transitionManager.playLoadingScreen();
+    await transitionManager.exitLoadingScreen();
+  } else {
+    const { finished } = transitionManager.playPageTransition("reload");
 
-  /*
-  |--------------------------------------------------------------------------
-  | Exit Loading Screen
-  |--------------------------------------------------------------------------
-  |
-  | LoadingScreen.exit() starts the shared TransitionLayer curtains.
-  |
-  */
-
-  await transitionManager.exitLoadingScreen();
+    await finished;
+  }
 };
 
 startApplication();
