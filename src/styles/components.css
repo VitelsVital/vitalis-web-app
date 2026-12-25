@@ -35,22 +35,14 @@
 
 .loader-content {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  top: 50%;
-  left: 50%;
-  width: max-content;
-  height: 100dvh;
-  transform: translate(-50%, -50%);
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 50dvh;
-  padding-bottom: 2vh;
-  box-sizing: border-box;
+  inset: 0;
 }
 
 .loading-screen-name {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   width: max-content;
   font-family: var(--font-bold);
   font-size: calc(var(--space-size) * 1);
@@ -69,6 +61,10 @@
 }
 
 .loading-screen-counter {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-size);
+  transform: translateX(-50%);
   width: max-content;
   font-family: var(--font-bold);
   font-size: calc(var(--space-size) * 3);
@@ -83,6 +79,17 @@
 @media (max-width: 768px) {
   .loading-screen-name {
     font-size: 16vw;
+  }
+}
+
+@media screen and (max-width: 720px) {
+  /*
+   * Below 720px the clamp() reference (--space-size) bottoms out at its
+   * floor, so the margin is pinned by viewport height instead — a
+   * vertical offset, so vh is the matching axis (not vw).
+   */
+  .loading-screen-counter {
+    bottom: min(1.5em, 5vh);
   }
 }
 

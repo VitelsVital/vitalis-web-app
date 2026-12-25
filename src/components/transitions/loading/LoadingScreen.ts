@@ -353,11 +353,15 @@ export default class LoadingScreen {
        * |--------------------------------------------------------------------------
        * | Reset Content
        * |--------------------------------------------------------------------------
+       *
+       * Only opacity is reset here. Position is owned entirely by CSS
+       * (transform: translate(-50%, ...) for centering) — GSAP must never
+       * touch x/y/yPercent on these elements, or it will write its own
+       * inline transform and silently erase that centering.
+       *
        */
 
       gsap.set([this.name!, this.counter!], {
-        yPercent: 0,
-        y: 0,
         opacity: 1,
       });
 
