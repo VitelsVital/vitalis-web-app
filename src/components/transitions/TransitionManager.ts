@@ -1,4 +1,4 @@
-import LoadingScreen from "./loading/LoadingScreen";
+import Loader from "./loading/Loader";
 import PageTransition from "./page/PageTransition";
 import MenuTransition from "./menu/MenuTransition";
 import TransitionLayer from "./TransitionLayer";
@@ -34,7 +34,7 @@ class TransitionManager {
    *
    */
 
-  private loadingScreen: LoadingScreen | null = null;
+  private loadingScreen: Loader | null = null;
 
   /**
    * |--------------------------------------------------------------------------
@@ -146,13 +146,13 @@ class TransitionManager {
    * | Ensure Loading Screen
    * |--------------------------------------------------------------------------
    *
-   * Creates the one LoadingScreen instance, the first time it's needed.
+   * Creates the one Loader instance, the first time it's needed.
    *
    */
 
-  private ensureLoadingScreen(): LoadingScreen {
+  private ensureLoadingScreen(): Loader {
     if (!this.loadingScreen) {
-      this.loadingScreen = new LoadingScreen();
+      this.loadingScreen = new Loader(this.transitionLayer, this.isHomepage);
 
       this.container.prepend(this.loadingScreen.getElement());
 
@@ -180,8 +180,8 @@ class TransitionManager {
    * | LOADING SCREEN
    * |--------------------------------------------------------------------------
    *
-   * 0 → 100. The panel remains visible until exitLoadingScreen() is
-   * called.
+   * 0 → 100, then exits itself automatically — play() already resolves
+   * only once the loader has fully exited.
    *
    */
 
@@ -196,9 +196,13 @@ class TransitionManager {
    *
    * Loader at 100%
    *       ↓
-   * Its own panel slides up and off-screen
+   * Dark layer slides up, orange layer follows slower
    *       ↓
-   * Panel removed
+   * Both layers removed
+   *
+   * play() already triggers this internally, so this is normally a no-op
+   * that returns the same (already resolved) promise — kept so callers
+   * can still await the exit explicitly if play() hasn't been called.
    *
    */
 
@@ -305,7 +309,7 @@ class TransitionManager {
    * |--------------------------------------------------------------------------
    */
 
-  getLoadingScreen(): LoadingScreen | null {
+  getLoadingScreen(): Loader | null {
     return this.loadingScreen;
   }
 

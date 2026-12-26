@@ -5,89 +5,116 @@
 }
 
 /*---------------- Loading Screen ----------------*/
+body.is-loading {
+  overflow: hidden;
+}
+
 .loading-screen {
   position: fixed;
+  display: flex;
   inset: 0;
-  z-index: 99998;
   width: 100%;
+  height: 100vh;
   height: 100dvh;
   background-color: var(--color-dark);
   background-image: url("/images/textures/loader-darker.svg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   pointer-events: none;
+  will-change: transform;
 }
 
-.loading-screen-line {
+.loader-orange-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--color-orange);
+  z-index: 9998;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.loader-line {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
-  height: 2.5px;
-  background: var(--color-orange);
-  transform-origin: left center;
+  height: 2px;
+  background-color: var(--color-orange);
   transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
 }
 
-.loader-content {
-  position: absolute;
-  inset: 0;
+.loader-center {
+  position: relative;
+  overflow: hidden;
+  padding: 0.25rem 0.5rem;
 }
 
-.loading-screen-name {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: max-content;
+.loader-name {
+  position: relative;
   font-family: var(--font-bold);
-  font-size: calc(var(--space-size) * 1);
+  font-size: calc(var(--space-size) * 0.7);
   font-weight: 700;
+  font-style: normal;
   line-height: 1;
   color: var(--color-gray);
+  margin: 0;
+  text-transform: uppercase;
+  transform: translateY(0);
+  will-change: transform, opacity;
   white-space: nowrap;
 }
 
-.loading-screen-name-bright {
+.loader-name-bright {
+  position: absolute;
+  inset: 0;
+  color: var(--color-white);
+  white-space: nowrap;
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+  will-change: clip-path;
+}
+
+.loader-counter {
+  position: absolute;
+  font-family: var(--font-bold);
+  font-size: calc(var(--space-size) * 3);
+  font-weight: 700;
+  font-style: normal;
+  width: max-content;
+  line-height: 1;
+  text-align: center;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 2dvh;
+  color: var(--color-gray);
+  margin: 0;
+  will-change: transform;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.loader-counter-bright {
   position: absolute;
   inset: 0;
   color: var(--color-white);
   clip-path: inset(0 100% 0 0);
   pointer-events: none;
+  will-change: clip-path;
 }
 
-.loading-screen-counter {
-  position: absolute;
-  left: 50%;
-  bottom: var(--space-size);
-  transform: translateX(-50%);
-  width: max-content;
-  font-family: var(--font-bold);
-  font-size: calc(var(--space-size) * 3);
-  line-height: 1;
-  text-align: center;
-  color: var(--color-gray);
-  margin: 0;
-  will-change: transform;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 768px) {
-  .loading-screen-name {
+@media (max-width: 720px) {
+  .loader-name {
     font-size: 16vw;
-  }
-}
-
-@media screen and (max-width: 720px) {
-  /*
-   * Below 720px the clamp() reference (--space-size) bottoms out at its
-   * floor, so the margin is pinned by viewport height instead — a
-   * vertical offset, so vh is the matching axis (not vw).
-   */
-  .loading-screen-counter {
-    bottom: min(1.5em, 5vh);
+    max-width: 90vw;
   }
 }
 

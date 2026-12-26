@@ -1,36 +1,32 @@
 import gsap from "gsap";
-
+import type TransitionLayer from "../TransitionLayer";
 import { getConnectionProfile } from "./ConnectionProfile";
 
 /**
  * |--------------------------------------------------------------------------
- * | Loading Screen
+ * | Loader
  * |--------------------------------------------------------------------------
  *
- * Fully independent of the curtain-based PageTransition / TransitionLayer.
- * It owns its own single cover panel end to end: showing it, animating
- * progress on it, and exiting by sliding that same panel away. Nothing
- * here is shared with page-to-page navigation.
+ * Homepage:
+ *   - Dark fullscreen layer + orange layer behind it.
+ *   - Top progress line, name reveal, counter reveal.
+ *   - Counter counts 0 → 100, paced by a hybrid of real connectivity and
+ *     real page readiness (see "Hybrid Loading" below).
+ *   - Exit: dark layer slides up first; orange layer follows slower.
  *
- * This is the homepage-arrival loader only — whatever triggers it
- * (direct visit, hard refresh, or a link navigating to the homepage)
- * decides *when* it plays; this class only knows how.
+ * Non-homepage:
+ *   - Dark cover only (no line, name, or counter).
  *
- * Responsibilities:
- *
- * - Display the loading screen
- * - Animate the top progress line
- * - Reveal VITALIS MULWA from left → right
- * - Animate the percentage counter
- * - Resolve play() exactly at 100%
- * - Exit by sliding its own single panel upward and off-screen
- * - Remove the panel once fully clear
+ * Shared:
+ *   - Locks scrolling while visible.
+ *   - Unlocks scrolling after exit.
+ *   - Removes layers from the DOM after exit.
  *
  * |--------------------------------------------------------------------------
  * | Hybrid Loading
  * |--------------------------------------------------------------------------
  *
- * Progress is no longer a fixed timer. It is driven by two signals:
+ * Progress is driven by two signals:
  *
  * 1. Real readiness — the document and web fonts have actually finished
  *    loading (window "load" + document.fonts.ready).
@@ -47,7 +43,26 @@ import { getConnectionProfile } from "./ConnectionProfile";
  * |--------------------------------------------------------------------------
  */
 
-export default class LoadingScreen {
+export default class Loader {
+  /**
+   * |--------------------------------------------------------------------------
+   * | Exit timing
+   * |--------------------------------------------------------------------------
+   */
+
+  private readonly EXIT_DELAY = 0.3;
+  private readonly EXIT_DURATION = 0.9;
+  private readonly CONTENT_EXIT_DURATION = 0.3;
+
+  /**
+   * |--------------------------------------------------------------------------
+   * | Orange layer timing
+   * |--------------------------------------------------------------------------
+   */
+
+  private readonly ORANGE_EXIT_DURATION = 1.25;
+  private readonly ORANGE_EXIT_DELAY = 0.08;
+
   /**
    * |--------------------------------------------------------------------------
    * | Progress Ceilings
@@ -65,16 +80,11 @@ export default class LoadingScreen {
 
   /**
    * |--------------------------------------------------------------------------
-   * | Exit Timing
+   * | Mode
    * |--------------------------------------------------------------------------
-   *
-   * The loader's own panel slides upward and off-screen — same direction
-   * and feel as the rest of the site's motion, but a single independent
-   * panel, not the shared two-screen curtain.
-   *
    */
 
-  private readonly EXIT_DURATION = 1.2;
+  private readonly isHomepage: boolean;
 
   /**
    * |--------------------------------------------------------------------------
@@ -83,12 +93,27 @@ export default class LoadingScreen {
    */
 
   private readonly container: HTMLDivElement;
+  private readonly orangeLayer: HTMLDivElement;
 
-  private readonly progressLine: HTMLDivElement;
-  private readonly loaderContent: HTMLDivElement;
-  private readonly name: HTMLDivElement;
-  private readonly nameBright: HTMLDivElement;
-  private readonly counter: HTMLDivElement;
+  private readonly progressLine: HTMLDivElement | null;
+  private readonly loaderCenter: HTMLDivElement | null;
+
+  private readonly name: HTMLDivElement | null;
+  private readonly nameBright: HTMLDivElement | null;
+
+  private readonly counter: HTMLDivElement | null;
+  private readonly counterBright: HTMLDivElement | null;
+
+  /**
+   * |--------------------------------------------------------------------------
+   * | State
+   * |--------------------------------------------------------------------------
+   */
+
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private exitPromise: Promise<void> | null = null;
+
+  private destroyed = false;
 
   /**
    * |--------------------------------------------------------------------------
@@ -96,79 +121,112 @@ export default class LoadingScreen {
    * |--------------------------------------------------------------------------
    */
 
-  constructor() {
+  constructor(_transitionLayer: TransitionLayer, isHomepage: boolean) {
+    this.isHomepage = isHomepage;
+
     /**
-     * |--------------------------------------------------------------------------
-     * | Container
-     * |--------------------------------------------------------------------------
+     * Orange background layer
+     */
+
+    this.orangeLayer = document.createElement("div");
+    this.orangeLayer.className = "loader-orange-layer";
+
+    /**
+     * Dark loader
      */
 
     this.container = document.createElement("div");
     this.container.className = "loading-screen";
 
     /**
-     * | Progress Line
-     * |--------------------------------------------------------------------------
+     * Non-homepage
+     */
+
+    if (!this.isHomepage) {
+      this.progressLine = null;
+      this.loaderCenter = null;
+
+      this.name = null;
+      this.nameBright = null;
+
+      this.counter = null;
+      this.counterBright = null;
+
+      return;
+    }
+
+    /**
+     * Progress line
      */
 
     this.progressLine = document.createElement("div");
-    this.progressLine.className = "loading-screen-line";
+    this.progressLine.className = "loader-line";
 
     /**
-     * | Loader Content
-     * |--------------------------------------------------------------------------
+     * Loader center
      */
 
-    this.loaderContent = document.createElement("div");
-    this.loaderContent.className = "loader-content";
+    this.loaderCenter = document.createElement("div");
+    this.loaderCenter.className = "loader-center";
 
     /**
-     * | Name
-     * |--------------------------------------------------------------------------
+     * Name (dark + bright overlay)
      */
 
     this.name = document.createElement("div");
-    this.name.className = "loading-screen-name";
+    this.name.className = "loader-name";
     this.name.textContent = "VITALIS MULWA";
 
-    /**
-     * | Bright Name
-     * |--------------------------------------------------------------------------
-     */
-
     this.nameBright = document.createElement("div");
-    this.nameBright.className = "loading-screen-name-bright";
+    this.nameBright.className = "loader-name-bright";
     this.nameBright.textContent = "VITALIS MULWA";
 
     this.name.appendChild(this.nameBright);
 
     /**
-     * | Counter
-     * |--------------------------------------------------------------------------
+     * Counter (dark + bright overlay)
      */
 
     this.counter = document.createElement("div");
-    this.counter.className = "loading-screen-counter";
+    this.counter.className = "loader-counter";
     this.counter.textContent = "0";
 
+    this.counterBright = document.createElement("div");
+    this.counterBright.className = "loader-counter-bright";
+    this.counterBright.textContent = "0";
+
+    this.counter.appendChild(this.counterBright);
+
     /**
-     * | Assemble Loader Content
-     * |--------------------------------------------------------------------------
+     * Assemble
      */
 
-    this.loaderContent.append(this.name, this.counter);
-
-    /**
-     * | Assemble Loading Screen
-     * |--------------------------------------------------------------------------
-     */
-
-    this.container.append(this.progressLine, this.loaderContent);
+    this.loaderCenter.appendChild(this.name);
+    this.container.append(this.progressLine, this.loaderCenter, this.counter);
   }
 
   /**
    * |--------------------------------------------------------------------------
-   * | Get Element
+   * | Mount layers
+   * |--------------------------------------------------------------------------
+   */
+
+  private mountLayers(): void {
+    if (!this.orangeLayer.isConnected) {
+      document.body.appendChild(this.orangeLayer);
+    }
+
+    if (!this.container.isConnected) {
+      document.body.appendChild(this.container);
+    }
+
+    gsap.set(this.orangeLayer, { yPercent: 0, autoAlpha: 1 });
+    gsap.set(this.container, { yPercent: 0, autoAlpha: 1 });
+  }
+
+  /**
+   * |--------------------------------------------------------------------------
+   * | Accessors
    * |--------------------------------------------------------------------------
    */
 
@@ -176,74 +234,72 @@ export default class LoadingScreen {
     return this.container;
   }
 
-  /**
-   * |--------------------------------------------------------------------------
-   * | Render
-   * |--------------------------------------------------------------------------
-   */
-
   render(): HTMLDivElement {
     return this.container;
   }
 
   /**
    * |--------------------------------------------------------------------------
-   * | PLAY
+   * | Play
    * |--------------------------------------------------------------------------
-   *
-   * 0 → 100. The panel remains visible once complete until exit() is
-   * called.
-   *
    */
 
   play(): Promise<void> {
+    if (this.destroyed) {
+      return Promise.resolve();
+    }
+
+    this.mountLayers();
+
+    if (!this.isHomepage) {
+      document.body.classList.add("is-loading");
+      return Promise.resolve();
+    }
+
+    if (this.exitPromise) {
+      return this.exitPromise;
+    }
+
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+
+    document.body.classList.add("is-loading");
+
+    gsap.killTweensOf([
+      this.container,
+      this.orangeLayer,
+      this.progressLine,
+      this.loaderCenter,
+      this.name,
+      this.nameBright,
+      this.counter,
+      this.counterBright,
+    ]);
+
+    gsap.set(this.container, { yPercent: 0, autoAlpha: 1 });
+    gsap.set(this.orangeLayer, { yPercent: 0, autoAlpha: 1 });
+
+    gsap.set(this.progressLine!, {
+      scaleX: 0,
+      transformOrigin: "left center",
+    });
+
+    gsap.set(this.nameBright!, { clipPath: "inset(0 100% 0 0)" });
+    gsap.set(this.counterBright!, { clipPath: "inset(0 100% 0 0)" });
+
+    gsap.set([this.name, this.nameBright, this.counter, this.counterBright], {
+      yPercent: 0,
+      y: 0,
+      opacity: 1,
+    });
+
     return new Promise((resolve) => {
-      /**
-       * |--------------------------------------------------------------------------
-       * | Initial Visibility
-       * |--------------------------------------------------------------------------
-       */
-
-      gsap.set(this.container, {
-        autoAlpha: 1,
-      });
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | Reset Progress Line
-       * |--------------------------------------------------------------------------
-       */
-
-      gsap.set(this.progressLine, {
-        scaleX: 0,
-        transformOrigin: "left center",
-      });
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | Reset Name Reveal
-       * |--------------------------------------------------------------------------
-       */
-
-      gsap.set(this.nameBright, {
-        clipPath: "inset(0 100% 0 0)",
-      });
-
-      /**
-       * |--------------------------------------------------------------------------
-       * | Reset Content
-       * |--------------------------------------------------------------------------
-       *
-       * Only opacity is reset here. Position is owned entirely by CSS
-       * (transform: translate(-50%, ...) for centering) — GSAP must never
-       * touch x/y/yPercent on these elements, or it will write its own
-       * inline transform and silently erase that centering.
-       *
-       */
-
-      gsap.set([this.name, this.counter], {
-        opacity: 1,
-      });
+      if (this.destroyed) {
+        resolve();
+        return;
+      }
 
       /**
        * |--------------------------------------------------------------------------
@@ -251,9 +307,7 @@ export default class LoadingScreen {
        * |--------------------------------------------------------------------------
        */
 
-      const progress = {
-        value: 0,
-      };
+      const progress = { value: 0 };
 
       /**
        * |--------------------------------------------------------------------------
@@ -261,31 +315,20 @@ export default class LoadingScreen {
        * |--------------------------------------------------------------------------
        */
 
-      const updateVisuals = () => {
+      const updateVisuals = (): void => {
         const value = Math.round(progress.value);
+        const text = `${value}`;
 
-        /**
-         * | Counter
-         * |--------------------------------------------------------------------------
-         */
+        this.counter!.firstChild!.textContent = text;
+        this.counterBright!.textContent = text;
 
-        this.counter.textContent = `${value}`;
+        gsap.set(this.progressLine!, { scaleX: progress.value / 100 });
 
-        /**
-         * | Progress Line
-         * |--------------------------------------------------------------------------
-         */
-
-        gsap.set(this.progressLine, {
-          scaleX: progress.value / 100,
+        gsap.set(this.nameBright!, {
+          clipPath: `inset(0 ${100 - progress.value}% 0 0)`,
         });
 
-        /**
-         * | Name Reveal
-         * |--------------------------------------------------------------------------
-         */
-
-        gsap.set(this.nameBright, {
+        gsap.set(this.counterBright!, {
           clipPath: `inset(0 ${100 - progress.value}% 0 0)`,
         });
       };
@@ -296,11 +339,17 @@ export default class LoadingScreen {
        * |--------------------------------------------------------------------------
        *
        * Called only once real readiness (and the minimum display time) has
-       * resolved. Jumps whatever the current value is to exactly 100.
+       * resolved. Jumps whatever the current value is to exactly 100, then
+       * starts the exit after EXIT_DELAY.
        *
        */
 
-      const finish = () => {
+      const finish = (): void => {
+        if (this.destroyed) {
+          resolve();
+          return;
+        }
+
         gsap.killTweensOf(progress);
 
         gsap.to(progress, {
@@ -309,25 +358,18 @@ export default class LoadingScreen {
           ease: "power2.out",
           onUpdate: updateVisuals,
           onComplete: () => {
-            this.counter.textContent = "100";
+            this.counter!.firstChild!.textContent = "100";
+            this.counterBright!.textContent = "100";
 
-            gsap.set(this.progressLine, {
-              scaleX: 1,
-            });
+            gsap.set(this.progressLine!, { scaleX: 1 });
 
-            gsap.set(this.nameBright, {
+            gsap.set([this.nameBright!, this.counterBright!], {
               clipPath: "inset(0 0% 0 0)",
             });
 
-            /**
-             * |--------------------------------------------------------------------------
-             * | Loader Remains Visible
-             * |--------------------------------------------------------------------------
-             *
-             * The caller decides when exit() begins.
-             */
-
-            resolve();
+            this.timer = setTimeout(() => {
+              this.exit().then(resolve);
+            }, this.EXIT_DELAY);
           },
         });
       };
@@ -442,85 +484,121 @@ export default class LoadingScreen {
 
   /**
    * |--------------------------------------------------------------------------
-   * | EXIT
+   * | Exit
    * |--------------------------------------------------------------------------
    *
-   * Visual sequence:
+   * Dark layer slides up first; orange layer follows slower.
    *
-   * Panel at rest (yPercent: 0)
-   *       ↓
-   * Panel slides upward
-   *       ↓
-   * Panel fully clears the viewport (yPercent: -100)
-   *       ↓
-   * Panel is removed
-   *
-   * One independent panel. No shared curtain screens.
-   *
+   * |--------------------------------------------------------------------------
    */
 
   exit(): Promise<void> {
-    return new Promise((resolve) => {
-      gsap.to(this.container, {
-        yPercent: -100,
-        duration: this.EXIT_DURATION,
-        ease: "power3.out",
-        onComplete: () => {
-          this.remove();
+    if (this.exitPromise) {
+      return this.exitPromise;
+    }
 
+    if (this.destroyed) {
+      return Promise.resolve();
+    }
+
+    gsap.killTweensOf([
+      this.container,
+      this.orangeLayer,
+      this.name,
+      this.nameBright,
+      this.counter,
+      this.counterBright,
+    ]);
+
+    this.exitPromise = new Promise((resolve) => {
+      const timeline = gsap.timeline({
+        onComplete: () => {
+          document.body.classList.remove("is-loading");
+          this.remove();
           resolve();
         },
       });
+
+      if (this.isHomepage) {
+        timeline.to(
+          [this.name, this.counter],
+          {
+            yPercent: -80,
+            opacity: 0,
+            duration: this.CONTENT_EXIT_DURATION,
+            ease: "power3.out",
+          },
+          0,
+        );
+      }
+
+      timeline.to(
+        this.container,
+        {
+          yPercent: -100,
+          duration: this.EXIT_DURATION,
+          ease: "power3.out",
+        },
+        0,
+      );
+
+      timeline.to(
+        this.orangeLayer,
+        {
+          yPercent: -100,
+          duration: this.ORANGE_EXIT_DURATION,
+          ease: "power3.out",
+        },
+        this.ORANGE_EXIT_DELAY,
+      );
     });
+
+    return this.exitPromise;
   }
 
   /**
    * |--------------------------------------------------------------------------
-   * | Hide
+   * | Hide / Remove / Destroy
    * |--------------------------------------------------------------------------
    */
 
   hide(): void {
-    gsap.set(this.container, {
-      autoAlpha: 0,
-    });
+    gsap.set(this.container, { autoAlpha: 0 });
+    gsap.set(this.orangeLayer, { autoAlpha: 0 });
   }
-
-  /**
-   * |--------------------------------------------------------------------------
-   * | Remove
-   * |--------------------------------------------------------------------------
-   */
 
   remove(): void {
-    gsap.killTweensOf([
-      this.container,
-      this.progressLine,
-      this.loaderContent,
-      this.name,
-      this.nameBright,
-      this.counter,
-    ]);
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
 
     this.container.remove();
+    this.orangeLayer.remove();
   }
 
-  /**
-   * |--------------------------------------------------------------------------
-   * | Destroy
-   * |--------------------------------------------------------------------------
-   */
-
   destroy(): void {
+    this.destroyed = true;
+
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+
     gsap.killTweensOf([
       this.container,
+      this.orangeLayer,
       this.progressLine,
-      this.loaderContent,
+      this.loaderCenter,
       this.name,
       this.nameBright,
       this.counter,
+      this.counterBright,
     ]);
 
+    document.body.classList.remove("is-loading");
+
     this.container.remove();
+    this.orangeLayer.remove();
   }
 }
